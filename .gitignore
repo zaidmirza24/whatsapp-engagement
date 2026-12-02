@@ -1,0 +1,13 @@
+# Private message data: never commit
+whatsapp-mcp/
+whatsapp-mcp/whatsapp-bridge/store/
+store/
+data/
+*.db
+*.db-wal
+*.db-shm
+
+# Python
+__pycache__/
+*.pyc
+.venv/

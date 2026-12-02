@@ -1,0 +1,1174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WhatsApp Campaign Analytics</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#1d2330; --mute:#6b7385; --line:#e3e6ec; --acc:#128c5e; --acc2:#e8f5ef;
+          --warn:#b25e00; --warnbg:#fff4e5; --bad:#b3261e; --badbg:#fdecea; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 system-ui, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
+  header { background:var(--card); border-bottom:1px solid var(--line); padding:12px 24px; display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+  header h1 { font-size:17px; margin:0; font-weight:600; }
+  #pill { padding:3px 10px; border-radius:99px; font-size:12px; font-weight:600; }
+  nav { display:flex; gap:4px; margin-left:auto; flex-wrap:wrap; }
+  nav button { background:none; border:0; padding:8px 12px; border-radius:8px; cursor:pointer; font:inherit; color:var(--mute); }
+  nav button.on { background:var(--acc2); color:var(--acc); font-weight:600; }
+  main { max-width:1200px; margin:0 auto; padding:20px 24px 60px; }
+  section { display:none; } section.on { display:block; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px 20px; margin-bottom:16px; }
+  .card h2 { font-size:15px; margin:0 0 12px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:12px; }
+  .stat { border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+  .stat b { display:block; font-size:20px; } .stat span { color:var(--mute); font-size:12px; }
+  button.btn { background:var(--acc); color:#fff; border:0; border-radius:8px; padding:8px 14px; font:inherit; font-weight:600; cursor:pointer; }
+  button.btn.ghost { background:#fff; color:var(--ink); border:1px solid var(--line); }
+  button.btn.danger { background:#fff; color:var(--bad); border:1px solid #f0c4c0; }
+  button.btn:disabled { opacity:.5; cursor:default; }
+  .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .muted { color:var(--mute); } .small { font-size:12px; }
+  .note { background:var(--warnbg); color:var(--warn); border-radius:8px; padding:10px 12px; margin:10px 0; }
+  .err { background:var(--badbg); color:var(--bad); border-radius:8px; padding:10px 12px; margin:10px 0; }
+  .ok { background:var(--acc2); color:var(--acc); border-radius:8px; padding:10px 12px; margin:10px 0; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--mute); font-weight:600; font-size:12px; position:sticky; top:0; background:var(--card); cursor:pointer; white-space:nowrap; }
+  td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
+  .scroll { max-height:560px; overflow:auto; }
+  input[type=text], input[type=number], input[type=time], select { font:inherit; padding:7px 9px; border:1px solid var(--line); border-radius:8px; background:#fff; }
+  input[type=search] { font:inherit; padding:7px 9px; border:1px solid var(--line); border-radius:8px; min-width:220px; }
+  .qr { display:flex; gap:24px; align-items:flex-start; flex-wrap:wrap; }
+  .qr svg { padding:16px; border:1px solid var(--line); border-radius:10px; max-width:100%; height:auto; }
+  ol li { margin-bottom:4px; }
+  pre.log { background:#11151c; color:#cfd6e4; padding:12px; border-radius:8px; max-height:300px; overflow:auto; font-size:12px; white-space:pre-wrap; }
+  .bar { height:10px; background:var(--acc); border-radius:3px; min-width:2px; }
+  .text { max-width:320px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .tag { font-size:11px; padding:1px 6px; border-radius:6px; background:#eef0f4; color:var(--mute); }
+  a { color:var(--acc); }
+  .danger-row { display:flex; justify-content:space-between; align-items:center; gap:16px; padding:12px 0; border-top:1px solid var(--line); }
+  .danger-row:first-of-type { border-top:0; }
+  .prev img, .prev video { width:64px; height:64px; object-fit:cover; border-radius:6px; border:1px solid var(--line); cursor:pointer; display:block; }
+  .prev .btn { padding:4px 8px; font-size:12px; }
+  .acc { border:1px solid var(--line); border-radius:10px; padding:12px 14px; margin-bottom:10px; }
+  .acc-head { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  .acc-head .who { font-weight:600; } .acc-head .acc-btns { margin-left:auto; display:flex; gap:8px; flex-wrap:wrap; }
+  .acc .btn { padding:6px 10px; font-size:13px; }
+  .spill { padding:2px 9px; border-radius:99px; font-size:12px; font-weight:600; }
+  .filterbar { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:10px; }
+  .filterbar label { color:var(--mute); font-size:12px; display:flex; gap:6px; align-items:center; }
+  th.sorted::after { content:' ▾'; } th.sorted.asc::after { content:' ▴'; }
+
+  .viz { --series-1:#257de0; --grid:#e7e7e7; --axis:#c2c2c2; --ink2:#666666;
+         --h100:#cce3fd; --h200:#9dc8f7; --h300:#6aabf1; --h400:#338ced; --h500:#2370cd; --h600:#1757ac; --h700:#0e3d7e; }
+  .filters { position:sticky; top:0; z-index:5; }
+  .filters label { color:var(--mute); font-size:12px; display:flex; gap:6px; align-items:center; }
+  .chips:empty { display:none; } .chips { margin-top:8px; }
+  .chip { background:var(--acc2); color:var(--acc); border-radius:99px; padding:3px 6px 3px 10px; font-size:12px; display:inline-flex; gap:6px; align-items:center; }
+  .chip button { border:0; background:none; color:inherit; cursor:pointer; font-size:15px; line-height:1; }
+  .multi { position:relative; }
+  .multi summary { list-style:none; cursor:pointer; padding:7px 9px; border:1px solid var(--line); border-radius:8px; background:#fff; max-width:260px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .multi summary::-webkit-details-marker { display:none; }
+  .multi-list { position:absolute; z-index:20; background:#fff; border:1px solid var(--line); border-radius:10px; padding:8px; max-height:340px; overflow:auto; min-width:300px; box-shadow:0 8px 24px rgba(0,0,0,.12); }
+  .multi-list label { display:flex; gap:8px; padding:4px 2px; color:var(--ink); font-size:13px; }
+  .kpis { margin-bottom:16px; grid-template-columns:repeat(4, 1fr); } .kpis .stat { background:var(--card); }
+  @media (max-width:700px) { .kpis { grid-template-columns:repeat(2, 1fr); } }
+  #pTable td:nth-child(-n+4), #wTable td:first-child { white-space:nowrap; }
+  #pTable td:nth-child(3) { max-width:180px; overflow:hidden; text-overflow:ellipsis; }
+  .delta { font-size:12px; margin-left:6px; font-weight:600; } .delta.up { color:#006c10; } .delta.down { color:var(--bad); }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:16px; } @media (max-width:900px) { .two { grid-template-columns:1fr; } }
+  .chart svg { display:block; width:100%; height:auto; }
+  .chart .mark { cursor:pointer; } .chart .mark:hover path, .chart .mark:hover rect:not([fill=transparent]), .chart .mark:focus path { opacity:.72; }
+  .chart .mark:focus { outline:none; }
+  .chart text { font:11px system-ui, "Segoe UI", sans-serif; fill:var(--ink2); }
+  .tip { position:fixed; z-index:50; pointer-events:none; background:#fff; border:1px solid var(--line); border-radius:8px; padding:8px 10px; box-shadow:0 6px 18px rgba(0,0,0,.14); font-size:12px; max-width:300px; }
+  .tip b { display:block; font-size:15px; color:var(--ink); } .tip .k { color:var(--mute); }
+  .stale { opacity:.5; transition:opacity .2s; }
+</style>
+</head>
+<body>
+<header>
+  <h1>WhatsApp Campaign Analytics</h1>
+  <span id="pill">…</span>
+  <nav>
+    <button data-tab="connect" class="on">1 · Connection</button>
+    <button data-tab="groups">2 · Groups</button>
+    <button data-tab="exports">3 · Older history</button>
+    <button data-tab="results">4 · Results</button>
+    <button data-tab="settings">5 · Settings</button>
+  </nav>
+</header>
+
+<main>
+<!-- 1. CONNECTION -->
+<section id="connect" class="on">
+  <div class="card">
+    <h2>Linked WhatsApp accounts</h2>
+    <p class="muted small" style="margin-top:-6px">Each account syncs on its own. Reports combine them: posts from any of your accounts count as yours.</p>
+    <div id="accList"></div>
+    <div class="row" style="margin-top:12px">
+      <button class="btn" id="accAdd">+ Link another account</button>
+      <button class="btn ghost" id="accStartAll">Start all</button>
+      <span class="muted small">Adds a new account next to the existing ones. Nothing is unlinked.</span>
+    </div>
+  </div>
+  <div class="card">
+    <h2>What has been collected <span class="muted small">(all accounts)</span></h2>
+    <div class="grid" id="stats"></div>
+    <p class="muted small" style="margin-bottom:0">Read and delivered counts are only recorded while syncing is running (receipts sent while it was off are mostly delivered when it reconnects). Keep it running, or turn on “Start with Windows” in Settings.</p>
+  </div>
+  <div class="card">
+    <h2>Bridge log <select id="logAcc" style="font-size:12px;padding:3px 6px"></select> <button class="btn ghost small" id="bLog" style="padding:3px 8px">Refresh</button></h2>
+    <pre class="log" id="log">…</pre>
+  </div>
+</section>
+
+<!-- 2. GROUPS -->
+<section id="groups">
+  <div class="card">
+    <h2>Choose the chats to report on</h2>
+    <p class="muted">Tick the groups (and, if you want, one-to-one chats) you post campaigns in. Reports only cover ticked chats (none ticked = all groups).</p>
+    <div class="filterbar">
+      <input type="search" id="gSearch" placeholder="Search chats…">
+      <label>Type <select id="gKind"><option value="">Groups &amp; personal</option><option value="group">Groups</option><option value="personal">Personal chats</option></select></label>
+      <label>Account <select id="gAcc"><option value="">All accounts</option></select></label>
+      <label><input type="checkbox" id="gNonEmpty" checked> Hide empty chats</label>
+      <label>Active <select id="gActive"><option value="">Any time</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="-30">Quiet for 30+ days</option></select></label>
+      <label>Show <select id="gShow"><option value="">All</option><option value="ticked">Ticked only</option><option value="unticked">Not ticked</option><option value="mine">Where I posted</option><option value="export">With uploaded export</option></select></label>
+      <button class="btn ghost" id="gReset">Clear filters</button>
+    </div>
+    <div class="row" style="margin-bottom:10px">
+      <button class="btn ghost" id="gTickAll">Tick all shown</button>
+      <button class="btn ghost" id="gUntickAll">Untick all shown</button>
+      <button class="btn" id="gSave">Save selection</button>
+      <span id="gCount" class="muted small"></span>
+      <span id="gMsg" class="muted"></span>
+    </div>
+    <div class="scroll"><table id="gTable"><thead><tr>
+      <th></th><th data-k="name">Chat</th><th data-k="type">Type</th><th data-k="accounts">In account</th><th class="num" data-k="messages">Messages</th><th class="num" data-k="my_posts">My posts</th><th data-k="last">Last message</th><th data-k="first">Oldest stored</th><th>Export</th>
+    </tr></thead><tbody></tbody></table></div>
+  </div>
+</section>
+
+<!-- 3. EXPORTS -->
+<section id="exports">
+  <div class="card">
+    <h2>Fetch older history automatically</h2>
+    <p class="muted">Asks your phone for older messages in your campaign groups, 50 at a time, the same way WhatsApp Web loads more when you scroll up. Nothing is posted in any group. Older posts come with real authors, read receipts and reactions.</p>
+    <div class="filterbar">
+      <label>Chats <select id="bfWhich">
+        <option value="ticked">Ticked on the Groups tab</option>
+        <option value="mine">Groups where I posted</option>
+        <option value="groups">All groups</option>
+        <option value="personal">All personal chats</option>
+        <option value="all">Everything</option>
+      </select></label>
+      <label id="bfAccWrap" hidden>Account <select id="bfAcc"><option value="">All accounts</option></select></label>
+      <input type="search" id="bfSearch" placeholder="…whose name contains">
+      <label>Go back until <input type="date" id="bfUntil"></label>
+      <span class="muted small">(empty = as far as the phone has)</span>
+    </div>
+    <div class="row">
+      <button class="btn" id="bfStart">Fetch history</button>
+      <button class="btn ghost" id="bfStop">Stop</button>
+      <span class="muted small" id="bfCount"></span>
+    </div>
+    <p class="muted small">Each chat is fetched through the linked account that is in it; keep that phone online. Takes about 5–10 seconds per 50 messages.</p>
+    <div id="bfMsg"></div>
+    <table id="bfTable"></table>
+  </div>
+  <details class="card">
+    <summary><b>Manual import (fallback): upload a WhatsApp “Export chat” file</b></summary>
+    <p class="muted">Only needed if automatic fetching can't reach far enough back. Duplicates are removed automatically.</p>
+    <ol class="muted">
+      <li>On your phone open the group → <b>⋮ → More → Export chat → Without media</b> (iPhone: group name → Export chat).</li>
+      <li>Send the file to this PC (WhatsApp Web “message yourself”, email, USB…).</li>
+      <li>Pick the group below, choose the .txt or .zip file, and press Upload.</li>
+    </ol>
+    <div class="row">
+      <select id="eGroup"><option value="">Choose group…</option></select>
+      <input type="file" id="eFile" accept=".txt,.zip">
+      <button class="btn" id="eUpload">Upload</button>
+    </div>
+    <div id="eMsg"></div>
+    <h2 style="margin-top:18px">Uploaded exports</h2>
+    <table id="eTable"><thead><tr><th>Group</th><th></th></tr></thead><tbody></tbody></table>
+  </details>
+</section>
+
+<!-- 4. RESULTS -->
+<section id="results" class="viz">
+  <div class="card filters">
+    <div class="row">
+      <label>Period
+        <select id="fPeriod">
+          <option value="7d">Last 7 days</option>
+          <option value="30d" selected>Last 30 days</option>
+          <option value="90d">Last 90 days</option>
+          <option value="thisweek">This week</option>
+          <option value="lastweek">Last week</option>
+          <option value="thismonth">This month</option>
+          <option value="lastmonth">Last month</option>
+          <option value="thisyear">This year</option>
+          <option value="all">All time</option>
+          <option value="week">A specific week…</option>
+          <option value="month">A specific month…</option>
+          <option value="custom">Custom range…</option>
+        </select></label>
+      <select id="fWeek" hidden></select>
+      <select id="fMonth" hidden></select>
+      <span id="fCustom" hidden><input type="date" id="fFrom"> – <input type="date" id="fTo"></span>
+      <details class="multi" id="fGroups"><summary>All chats ▾</summary><div class="multi-list">
+        <div class="row" style="margin-bottom:6px"><input type="search" id="fGroupSearch" placeholder="Find a chat…" style="min-width:0;flex:1">
+          <button class="btn ghost" id="fGroupClear" style="padding:4px 8px;font-size:12px">Clear</button></div>
+        <div id="fGroupList"></div></div></details>
+      <label id="fAccWrap" hidden>Account <select id="fAcc"><option value="">All</option></select></label>
+      <label>Chats <select id="fChat"><option value="">All</option><option value="group">Groups</option><option value="personal">Personal</option></select></label>
+      <label>Engagement <select id="fEng"><option value="">Any</option><option value="replied">Got replies</option><option value="noreply">No replies</option><option value="reacted">Got reactions</option><option value="read">Read by someone</option><option value="unread">Read by nobody</option></select></label>
+      <label>Type <select id="fType"><option value="">All</option><option value="text">Text</option><option value="image">Image</option><option value="video">Video</option><option value="document">Document</option></select></label>
+      <label>Trend by <select id="fGran"><option value="day">Day</option><option value="week" selected>Week</option><option value="month">Month</option></select></label>
+      <label>Metric <select id="fMetric">
+        <option value="avg_read">Reads per post</option>
+        <option value="read">Total reads</option>
+        <option value="replies">Replies</option>
+        <option value="reactions">Reactions</option>
+        <option value="posts">Posts</option>
+        <option value="read_rate">Read rate</option>
+      </select></label>
+      <span class="row" style="margin-left:auto">
+        <button class="btn ghost" id="rCsv" title="Download the posts in this view as CSV">Download view (CSV)</button>
+        <button class="btn" id="rRun">Refresh numbers</button>
+      </span>
+    </div>
+    <div class="row chips" id="fChips"></div>
+    <div class="muted small" id="rMsg" style="margin-top:6px"></div>
+  </div>
+
+  <div class="grid kpis" id="rStats"></div>
+
+  <div class="two">
+    <div class="card"><h2 id="trendTitle">Trend</h2><div class="chart" id="trendChart"></div>
+      <p class="muted small">Hover for details. Click a bar to zoom into that period.</p></div>
+    <div class="card"><h2 id="groupTitle">By group</h2><div class="chart" id="groupChart"></div>
+      <p class="muted small">Click a bar to show only that group.</p></div>
+  </div>
+
+  <div class="card">
+    <h2>Best time to post <span class="muted small">(average reads per post by weekday and hour, IST)</span></h2>
+    <div class="chart" id="heatChart" style="max-width:760px"></div>
+    <p class="muted small">Click a cell to list the posts from that day and hour below; click again to clear.</p>
+  </div>
+
+  <div class="card">
+    <h2>Groups in this period</h2>
+    <div class="scroll"><table id="wTable"></table></div>
+  </div>
+  <div class="card">
+    <h2>Top members <span class="muted small" id="tmScope"></span></h2>
+    <div class="filterbar"><label>Group <select id="tmGroup"></select></label>
+      <span class="muted small">Uses the period and filters above (e.g. “This week” or “All time”).</span></div>
+    <div class="two">
+      <div><h3 style="font-size:14px;margin:4px 0 8px">Fastest readers</h3><table id="tmRead"></table>
+        <p class="muted small">Ranked by median minutes from my post to their read. Only people who read at least 3 and at least 20% of these posts (or all of them, if there are fewer than 3). “First 3” = how often they were among the first three readers.</p></div>
+      <div><h3 style="font-size:14px;margin:4px 0 8px">Top reactors</h3><table id="tmReact"></table>
+        <p class="muted small">Ranked by how many of these posts they reacted to.</p></div>
+    </div>
+    <p class="muted small" style="margin-bottom:0">Only members with read receipts on, and only posts recorded while syncing was running. A number shows “–” when WhatsApp hides it (privacy ID, no saved mapping).</p>
+  </div>
+  <div class="card">
+    <h2>My posts <span class="muted small" id="pCount"></span></h2>
+    <div class="row" style="margin-bottom:8px"><input type="search" id="pSearch" placeholder="Search text, link, media id, group…">
+      <label><input type="checkbox" id="pMediaOnly"> only images/videos</label>
+      <button class="btn ghost" id="pShowAll">Show all media</button>
+      <span class="muted small">Older files are fetched from your phone (keep it online): ~5–20 s each, then saved here.</span></div>
+    <div class="scroll"><table id="pTable"></table></div>
+  </div>
+  <div class="card">
+    <h2>Download weekly reports</h2>
+    <p class="muted small">CSV opens in Excel / Google Sheets. Markdown (.md) files are short summaries you can paste into ChatGPT/Claude or share.</p>
+    <div class="filterbar">
+      <label>Show <select id="flKind"><option value="">All files</option><option value="report_">Weekly reports</option><option value="summary_">Weekly summaries</option><option value="posts_">Post tables (CSV)</option><option value="top_members_">Top members (CSV)</option><option value="other">Other</option></select></label>
+      <input type="search" id="flSearch" placeholder="Week, e.g. 2026-W48">
+    </div>
+    <table id="fTable"></table>
+  </div>
+  <div id="tip" class="tip" hidden></div>
+</section>
+
+<!-- 5. SETTINGS -->
+<section id="settings">
+  <div class="card">
+    <h2>Your details</h2>
+    <div class="row"><label>My name exactly as it appears in exported chats
+      <input type="text" id="sName" placeholder="e.g. Zaid Mirza" style="min-width:240px"></label></div>
+    <p class="muted small">Open an exported .txt and look at your own lines: “12/11/26, 9:15 pm - <b>Your Name</b>: …”.</p>
+    <div class="row"><label>Count replies for up to <input type="number" id="sWindow" min="1" max="168" style="width:70px"> hours after a post (or until my next post)</label></div>
+    <div class="row" style="margin-top:10px"><button class="btn" id="sSave">Save</button><span id="sMsg" class="muted"></span></div>
+  </div>
+  <div class="card">
+    <h2>Automation</h2>
+    <div class="row"><label><input type="checkbox" id="aStart"> Start syncing automatically when Windows starts</label></div>
+    <div class="row" style="margin-top:8px"><label><input type="checkbox" id="aDaily"> Rebuild reports every day at</label>
+      <input type="time" id="aTime" value="21:00"><button class="btn ghost" id="aSave">Apply</button></div>
+    <div id="aMsg" class="muted small"></div>
+  </div>
+  <div class="card">
+    <h2>Privacy</h2>
+    <p class="muted">Everything stays on this PC. This page only listens on 127.0.0.1 and never sends WhatsApp messages. Groups are always collected; one-to-one chats are collected while “Record personal chats” is on (Linked WhatsApp account, below). Status updates and broadcast lists are never collected.</p>
+    <div class="row"><label><input type="checkbox" id="sContacts"> Show names saved in my phone's contacts (otherwise only people's public WhatsApp profile names)</label></div>
+  </div>
+  <div class="card">
+    <h2>Device settings <span class="muted small">(all accounts)</span></h2>
+    <div class="row">
+      <label>Name shown on the phone under “Linked devices”
+        <input type="text" id="devName" maxlength="40" style="min-width:200px"></label>
+    </div>
+    <div class="row" style="margin-top:6px">
+      <label><input type="checkbox" id="devMedia"> Save my own images/videos on this PC as soon as I post them (needed to view them later)</label>
+    </div>
+    <div class="row" style="margin-top:6px">
+      <label><input type="checkbox" id="devPersonal"> Record personal (one-to-one) chats too, not only groups</label>
+    </div>
+    <div class="row" style="margin-top:10px"><button class="btn" id="devSave">Save device settings</button><span id="devMsg" class="muted small"></span></div>
+    <p class="muted small">Saving restarts syncing for a moment. The name is applied the next time a QR code is scanned.</p>
+  </div>
+  <div class="card" id="device">
+    <h2>Manage an account <select id="devAcc" style="margin-left:8px"></select></h2>
+    <div id="devInfo" class="muted">Loading…</div>
+
+    <div class="danger-row" style="margin-top:14px">
+      <div><b>Data from other accounts</b><div class="muted small" id="otherInfo">Groups and posts in this account's data that came from a WhatsApp account linked here before (for example a test account). Press <i>Check</i> to count them.</div></div>
+      <span class="row"><button class="btn ghost" id="otherCheck">Check</button><button class="btn danger" id="otherPurge">Remove</button></span>
+    </div>
+    <div class="danger-row">
+      <div><b>Unlink this account</b><div class="muted small">Removes this PC from that phone's “Linked devices” and stops syncing it. Its collected data is kept and still used in reports; you can link it again later.</div></div>
+      <button class="btn danger" id="dUnlink">Unlink</button>
+    </div>
+    <div class="danger-row">
+      <div><b>Link again / replace with another account</b><div class="muted small">Unlinks this account and shows a new QR code in its place (scan with the same phone to re-sync history, or with another phone). What happens to its data:</div>
+        <div class="row small" style="margin-top:6px">
+          <label><input type="radio" name="oldData" value="keep" checked> Keep it</label>
+          <label><input type="radio" name="oldData" value="archive"> Archive it (moved aside, kept on this PC)</label>
+          <label><input type="radio" name="oldData" value="erase"> Erase it</label>
+        </div></div>
+      <button class="btn danger" id="devSwitch">Link again…</button>
+    </div>
+    <div class="danger-row">
+      <div><b>Remove this account</b><div class="muted small">Unlinks it and archives its data to data\archive (reports stop using it). Other accounts are not affected. To erase instead of archive, tick <i>Erase it</i> above first.</div></div>
+      <button class="btn danger" id="devRemove">Remove account…</button>
+    </div>
+    <div id="archBox"></div>
+    <div id="devResult"></div>
+  </div>
+  <div class="card">
+    <h2>Data <span class="muted small">(all accounts)</span></h2>
+    <div class="danger-row">
+      <div><b>Delete personal chat data</b><div class="muted small">Deletes everything stored from one-to-one chats (messages, receipts, reactions, downloaded files). Groups are kept.</div></div>
+      <button class="btn danger" id="dPersonal">Delete personal data</button>
+    </div>
+    <div class="danger-row">
+      <div><b>Delete everything</b><div class="muted small">Unlinks every account and permanently deletes all collected messages, contacts, media, exports, reports and settings on this PC.</div></div>
+      <button class="btn danger" id="dAll">Delete everything…</button>
+    </div>
+    <div id="dMsg"></div>
+  </div>
+</section>
+</main>
+
+<script>
+const $ = s => document.querySelector(s);
+const el = (tag, props = {}, ...kids) => { const e = document.createElement(tag); Object.assign(e, props); kids.forEach(k => e.append(k)); return e; };
+const api = async (path, opts = {}) => {
+  const o = { ...opts, headers: { 'X-WA-UI': '1', ...(opts.headers || {}) } };
+  if (opts.json !== undefined) { o.method = 'POST'; o.body = JSON.stringify(opts.json); o.headers['Content-Type'] = 'application/json'; }
+  const r = await fetch(path, o);
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || r.statusText);
+  return d;
+};
+const fmt = v => (v === null || v === undefined || v === '') ? '–' : v;
+let status = null, groupsData = [], dash = null, sortKey = null, sortDir = -1;
+
+// ---------- tabs ----------
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === b.dataset.tab));
+  if (b.dataset.tab === 'groups' || b.dataset.tab === 'exports') loadGroups();
+  if (b.dataset.tab === 'results' && !dash) loadDash(true);
+});
+
+// ---------- connection ----------
+const STATES = {
+  stopped: ['Not syncing', '#eef0f4', '#6b7385', 'Syncing is off. Press <b>Start</b>. Nothing new is recorded while it is off.'],
+  starting: ['Starting…', '#fff4e5', '#b25e00', 'Starting up…'],
+  waiting_qr: ['Scan QR code', '#fff4e5', '#b25e00', 'Scan the QR code below with your phone to link.'],
+  connected: ['Syncing ✓', '#e8f5ef', '#128c5e', 'Connected. New messages, read receipts and reactions are being recorded.'],
+  reconnecting: ['Reconnecting…', '#fff4e5', '#b25e00', 'Connection dropped; reconnecting automatically.'],
+  logged_out: ['Logged out', '#fdecea', '#b3261e', 'WhatsApp logged this device out (this happens about every 20 days or if removed on the phone). Press <b>Manage…</b> → <b>Link again</b> and scan the new QR code.'],
+  outdated: ['Update needed', '#fdecea', '#b3261e', 'WhatsApp rejected the bridge as outdated. In a terminal: <code>cd whatsapp-mcp/whatsapp-bridge; go get go.mau.fi/whatsmeow@latest; go build -o whatsapp-bridge.exe .</code> then Start again.'],
+};
+const accName = a => a.label || a.name || (a.phone ? '+' + a.phone : (a.id === 'main' ? 'Main account' : 'New account'));
+const accCards = {};
+function accCard(a) {
+  let c = accCards[a.id];
+  if (!c) {
+    c = accCards[a.id] = el('div', { className: 'acc' });
+    c.innerHTML = `<div class="acc-head"><span class="spill"></span><span class="who"></span><span class="muted small num"></span>
+      <span class="acc-btns"><button class="btn start">Start</button><button class="btn ghost stop">Stop</button>
+      <button class="btn ghost rename">Rename</button><button class="btn ghost manage">Manage…</button></span></div>
+      <div class="msg"></div>
+      <div class="qr" style="margin-top:12px; display:none"><div class="code"></div><ol>
+        <li>Open WhatsApp on the phone of the account you want to link.</li>
+        <li>Tap <b>⋮ / Settings → Linked devices → Link a device</b>.</li>
+        <li>Point the camera at this code. It refreshes by itself every ~20 seconds.</li>
+        <li>Wait here: history sync takes a few minutes after linking.</li></ol></div>`;
+    c.querySelector('.start').onclick = () => act('/api/bridge/start', a.id);
+    c.querySelector('.stop').onclick = () => { if (confirm('Stop syncing this account? Nothing new is recorded for it until you start again.')) act('/api/bridge/stop', a.id); };
+    c.querySelector('.rename').onclick = async () => {
+      const cur = (status.accounts.find(x => x.id === a.id) || {}).label || '';
+      const l = prompt('A short name for this account (only shown here), e.g. "Brand page" or "Personal":', cur);
+      if (l === null) return;
+      await api('/api/account/label', { json: { account: a.id, label: l } }); loadStatus();
+    };
+    c.querySelector('.manage').onclick = () => { document.querySelector('nav button[data-tab=settings]').click(); setTimeout(() => { $('#devAcc').value = a.id; loadDevice(); $('#device').scrollIntoView({ behavior: 'smooth' }); }, 100); };
+  }
+  const [label, bg, fg, msg] = STATES[a.state] || STATES.starting;
+  const sp = c.querySelector('.spill'); sp.textContent = label; Object.assign(sp.style, { background: bg, color: fg });
+  c.querySelector('.who').textContent = accName(a);
+  c.querySelector('.num').textContent = [(a.label || a.name) && a.phone ? '+' + a.phone : '', a.label && a.name ? a.name : '', a.id === 'main' ? 'main account' : ''].filter(Boolean).join(' · ');
+  c.querySelector('.start').disabled = a.running; c.querySelector('.stop').disabled = !a.running;
+  const showMsg = a.state !== 'connected';
+  c.querySelector('.msg').innerHTML = showMsg ? `<div class="${['logged_out','outdated'].includes(a.state) ? 'err' : 'note'}">${msg}</div>` : '';
+  const qb = c.querySelector('.qr'), code = c.querySelector('.code');
+  qb.style.display = a.qr ? 'flex' : 'none';
+  if (a.qr && code.dataset.v !== a.qr.length + a.qr.slice(-200)) { code.innerHTML = a.qr; code.dataset.v = a.qr.length + a.qr.slice(-200); }
+  return c;
+}
+async function loadStatus() {
+  try { status = await api('/api/status'); } catch (e) { $('#pill').textContent = 'App offline'; return; }
+  const accs = status.accounts || [status.bridge], live = accs.filter(a => a.linked || a.running);
+  // header pill: one summary for all accounts
+  let key = 'stopped';
+  if (accs.some(a => a.state === 'waiting_qr')) key = 'waiting_qr';
+  else if (accs.some(a => ['logged_out', 'outdated'].includes(a.state))) key = accs.find(a => ['logged_out', 'outdated'].includes(a.state)).state;
+  else if (live.length && live.every(a => a.state === 'connected')) key = 'connected';
+  else if (accs.some(a => a.state === 'connected')) key = 'reconnecting';
+  else if (accs.some(a => a.running)) key = 'starting';
+  const [label, bg, fg] = STATES[key];
+  const nConn = accs.filter(a => a.state === 'connected').length;
+  Object.assign($('#pill').style, { background: bg, color: fg });
+  $('#pill').textContent = key === 'connected' && accs.length > 1 ? `Syncing ✓ (${nConn} accounts)` : (key === 'reconnecting' ? `Syncing ${nConn}/${live.length}` : label);
+  const list = $('#accList'), ids = new Set(accs.map(a => a.id));
+  Object.keys(accCards).forEach(id => { if (!ids.has(id)) { accCards[id].remove(); delete accCards[id]; } });
+  accs.forEach((a, i) => { const c = accCard(a); if (list.children[i] !== c) list.insertBefore(c, list.children[i] || null); });
+  // account pickers elsewhere on the page
+  for (const sel of [$('#logAcc'), $('#devAcc')]) {
+    if (!sel) continue;
+    const cur = sel.value || 'main', sig = accs.map(a => a.id + accName(a)).join('|');
+    if (sel.dataset.sig !== sig) { sel.replaceChildren(...accs.map(a => el('option', { value: a.id, textContent: accName(a) }))); sel.dataset.sig = sig; }
+    sel.value = ids.has(cur) ? cur : 'main';
+  }
+  const s = status.db || {}, st = $('#stats'); st.replaceChildren();
+  [['Messages', s.messages], ['Groups', s.groups], ['My group posts', s.my_group_posts], ['Personal chats', s.personal_chats], ['Read/delivered receipts', s.receipts],
+   ['Reactions', s.reactions], ['Oldest message', s.first], ['Newest message', s.last]]
+    .forEach(([k, v]) => st.append(el('div', { className: 'stat' }, el('b', { textContent: fmt(v) }), el('span', { textContent: k }))));
+}
+async function loadLog() { const d = await api('/api/log?account=' + encodeURIComponent($('#logAcc').value || 'main')); $('#log').textContent = d.lines.join('\n') || '(empty)'; $('#log').scrollTop = 1e9; }
+async function act(path, account = 'main') {
+  try { await api(path, { json: { account } }); } catch (e) { alert(e.message); }
+  loadStatus(); setTimeout(loadLog, 1500);
+}
+$('#accAdd').onclick = async () => {
+  if (!confirm('Link another WhatsApp account?\n\nYour existing account(s) stay linked and keep syncing. A new QR code appears below: scan it with the OTHER phone (WhatsApp → Linked devices → Link a device).')) return;
+  try {
+    const r = await api('/api/account/add', { json: {} });
+    await loadStatus(); $('#logAcc').value = r.account; loadLog();
+    setTimeout(() => accCards[r.account] && accCards[r.account].scrollIntoView({ behavior: 'smooth' }), 300);
+  } catch (e) { alert(e.message); }
+};
+$('#accStartAll').onclick = () => act('/api/bridge/start-all');
+$('#bLog').onclick = loadLog; $('#logAcc').onchange = loadLog;
+
+// ---------- groups ----------
+async function loadGroups() {
+  if (!status) await loadStatus();  // account names for the "In account" column
+  groupsData = await api('/api/groups');
+  renderGroups();
+  const sel = $('#eGroup'), cur = sel.value; sel.replaceChildren(el('option', { value: '', textContent: 'Choose group…' }));
+  groupsData.filter(g => g.type === 'group').forEach(g => sel.append(el('option', { value: g.jid, textContent: g.name })));
+  sel.value = cur;
+  const et = $('#eTable tbody'); et.replaceChildren();
+  const ex = groupsData.filter(g => g.has_export);
+  if (!ex.length) et.append(el('tr', {}, el('td', { className: 'muted', textContent: 'No exports uploaded yet.' })));
+  ex.forEach(g => {
+    const del = el('button', { className: 'btn ghost', textContent: 'Remove' });
+    del.onclick = async () => { if (confirm('Remove the uploaded export for ' + g.name + '?')) { await api('/api/export/delete', { json: { jid: g.jid } }); loadGroups(); } };
+    et.append(el('tr', {}, el('td', { textContent: g.name }), el('td', {}, del)));
+  });
+}
+let gSort = { k: null, dir: -1 };
+const daysAgo = n => new Date(Date.now() + 5.5 * 3600e3 - n * 864e5).toISOString().slice(0, 10);  // IST date, like `last`
+const accLabel = phone => { const a = (status && status.accounts || []).find(x => x.phone === phone || x.id === phone); return a ? accName(a) : (phone ? '+' + phone : ''); };
+function groupsShown() {
+  const q = $('#gSearch').value.toLowerCase(), kind = $('#gKind').value, acc = $('#gAcc').value, act = +$('#gActive').value, show = $('#gShow').value;
+  const nonEmpty = $('#gNonEmpty').checked;
+  // with an account chosen, each row shows only that account's numbers (its own copy of the chat)
+  let rows = groupsData.map(g => acc ? (g.accounts || []).includes(acc) ? { ...g, ...((g.by_account || {})[acc] || {}), accounts: [acc], _src: g } : null : g)
+    .filter(Boolean).filter(g => (!q || g.name.toLowerCase().includes(q) || g.jid.includes(q))
+    && (!nonEmpty || g.messages > 0 || g.has_export)
+    && (!kind || g.type === kind)
+    && (!acc || (g.accounts || []).includes(acc))
+    // "quiet for N+ days" = had messages, but none recently (chats with nothing stored are not "quiet", they are empty)
+    && (!act || (act > 0 ? g.last >= daysAgo(act) : (!!g.last && g.last < daysAgo(-act))))
+    && (!show || (show === 'ticked' ? g.selected : show === 'unticked' ? !g.selected : show === 'mine' ? g.my_posts > 0 : g.has_export)));
+  if (gSort.k) {
+    const val = g => { const v = g[gSort.k]; return Array.isArray(v) ? v.map(accLabel).join(', ') : v; };
+    rows = [...rows].sort((a, b) => {
+      const x = val(a), y = val(b), ex = x === '' || x == null, ey = y === '' || y == null;
+      if (ex || ey) return ex - ey;  // blanks always last
+      const c = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), undefined, { sensitivity: 'base', numeric: true });
+      return c * gSort.dir;
+    });
+  }
+  return rows;
+}
+function renderGroups() {
+  // account filter options follow the linked accounts
+  const accs = [...new Set(groupsData.flatMap(g => g.accounts || []))], sel = $('#gAcc'), cur = sel.value;
+  if (sel.dataset.sig !== accs.join()) { sel.replaceChildren(el('option', { value: '', textContent: 'All accounts' }), ...accs.map(a => el('option', { value: a, textContent: accLabel(a) }))); sel.dataset.sig = accs.join(); sel.value = cur; }
+  $('#gAcc').closest('label').hidden = accs.length < 2;
+  const rows = groupsShown(), tb = $('#gTable tbody'); tb.replaceChildren();
+  document.querySelectorAll('#gTable th[data-k]').forEach(th => { th.classList.toggle('sorted', th.dataset.k === gSort.k); th.classList.toggle('asc', gSort.dir > 0); });
+  rows.forEach(g => {
+    const cb = el('input', { type: 'checkbox', checked: g.selected }); cb.onchange = () => { (g._src || g).selected = cb.checked; countGroups(); };
+    tb.append(el('tr', {}, el('td', {}, cb), el('td', { textContent: g.name }),
+      el('td', {}, el('span', { className: 'tag', textContent: g.type === 'group' ? 'group' : 'personal' })),
+      el('td', { className: 'small', textContent: (g.accounts || []).map(accLabel).join(', ') }),
+      el('td', { className: 'num', textContent: g.messages }),
+      el('td', { className: 'num', textContent: g.my_posts }), el('td', { textContent: g.last }), el('td', { className: 'muted', textContent: g.first || '' }),
+      el('td', {}, g.has_export ? el('span', { className: 'tag', textContent: 'uploaded' }) : '')));
+  });
+  if (!rows.length) tb.append(el('tr', {}, el('td', { colSpan: 9, className: 'muted', textContent: 'No chats match these filters.' })));
+  countGroups(rows.length);
+}
+function countGroups(shown) {
+  if (shown !== undefined) $('#gCount').dataset.shown = shown;
+  $('#gCount').textContent = `Showing ${$('#gCount').dataset.shown} of ${groupsData.length} · ${groupsData.filter(g => g.selected).length} ticked`;
+}
+$('#gSearch').oninput = renderGroups;
+['#gKind', '#gAcc', '#gActive', '#gShow', '#gNonEmpty'].forEach(id => $(id).onchange = renderGroups);
+$('#gReset').onclick = () => { $('#gSearch').value = ''; ['#gKind', '#gAcc', '#gActive', '#gShow'].forEach(id => $(id).value = ''); $('#gNonEmpty').checked = true; renderGroups(); };
+$('#gTickAll').onclick = () => { groupsShown().forEach(g => (g._src || g).selected = true); renderGroups(); };
+$('#gUntickAll').onclick = () => { groupsShown().forEach(g => (g._src || g).selected = false); renderGroups(); };
+document.querySelectorAll('#gTable th[data-k]').forEach(th => th.onclick = () => {
+  gSort = { k: th.dataset.k, dir: gSort.k === th.dataset.k ? -gSort.dir : (['name', 'type', 'accounts'].includes(th.dataset.k) ? 1 : -1) }; renderGroups();
+});
+$('#gSave').onclick = async () => {
+  const sel = groupsData.filter(g => g.selected).map(g => g.jid);
+  await api('/api/config', { json: { campaign_groups: sel } });
+  $('#gMsg').textContent = sel.length ? `Saved: ${sel.length} chat(s). Press “Refresh numbers” in Results.` : 'Saved: all groups. Press “Refresh numbers” in Results.'; dash = null;
+};
+
+// ---------- exports ----------
+$('#eUpload').onclick = async () => {
+  const jid = $('#eGroup').value, f = $('#eFile').files[0], m = $('#eMsg');
+  if (!jid || !f) { m.innerHTML = '<div class="err">Choose a group and a file first.</div>'; return; }
+  m.innerHTML = '<div class="note">Uploading…</div>';
+  try {
+    const r = await api(`/api/export?jid=${encodeURIComponent(jid)}&name=${encodeURIComponent(f.name)}`, { method: 'POST', body: await f.arrayBuffer() });
+    m.innerHTML = ''; m.append(el('div', { className: 'ok', textContent: `Imported ${r.messages} messages (${r.mine} by you) from ${r.first} to ${r.last}.` + (r.mine ? '' : ' 0 by you: check your name in Settings.') }));
+    $('#eFile').value = ''; dash = null; loadGroups();
+  } catch (e) { m.innerHTML = ''; m.append(el('div', { className: 'err', textContent: e.message })); }
+};
+
+// ---------- automatic backfill ----------
+let bfTimer = null;
+async function loadBackfill() {
+  const j = await api('/api/backfill');
+  $('#bfStart').disabled = j.running; $('#bfStop').disabled = !j.running;
+  $('#bfMsg').replaceChildren(j.message ? el('div', { className: j.running ? 'note' : 'ok', textContent: j.message }) : '');
+  table($('#bfTable'), j.groups, [['name', 'Group'], ['status', 'Status'], ['fetched', 'Messages fetched', 1], ['oldest', 'Now goes back to']]);
+  clearTimeout(bfTimer); if (j.running) bfTimer = setTimeout(loadBackfill, 2000);
+}
+function bfChats() {
+  const w = $('#bfWhich').value, q = $('#bfSearch').value.toLowerCase(), acc = $('#bfAcc').value;
+  return groupsData.filter(g => (w === 'ticked' ? g.selected : w === 'mine' ? g.type === 'group' && g.my_posts > 0 :
+    w === 'groups' ? g.type === 'group' : w === 'personal' ? g.type === 'personal' : true)
+    && (!q || g.name.toLowerCase().includes(q)) && (!acc || (g.accounts || []).includes(acc)));
+}
+function bfCount() {
+  const n = bfChats().length;
+  $('#bfCount').textContent = n ? `${n} chat${n > 1 ? 's' : ''} selected` : 'No chats match: change the choice above (or tick groups on the Groups tab).';
+  $('#bfStart').textContent = n ? `Fetch history for ${n} chat${n > 1 ? 's' : ''}` : 'Fetch history';
+  const accs = [...new Set(groupsData.flatMap(g => g.accounts || []))], sel = $('#bfAcc');
+  if (sel.dataset.sig !== accs.join()) { const cur = sel.value; sel.replaceChildren(el('option', { value: '', textContent: 'All accounts' }), ...accs.map(a => el('option', { value: a, textContent: accLabel(a) }))); sel.dataset.sig = accs.join(); sel.value = cur; }
+  $('#bfAccWrap').hidden = accs.length < 2;
+}
+['#bfWhich', '#bfAcc'].forEach(id => $(id).onchange = bfCount); $('#bfSearch').oninput = bfCount;
+document.querySelector('[data-tab=exports]').addEventListener('click', async () => { if (!groupsData.length) await loadGroups(); bfCount(); });
+$('#bfStart').onclick = async () => {
+  const jids = bfChats().map(g => g.jid);
+  if (!jids.length) { bfCount(); return; }
+  if (jids.length > 20 && !confirm(`Fetch older history for ${jids.length} chats? This can take a long time; you can stop it any time.`)) return;
+  try { await api('/api/backfill/start', { json: { until: $('#bfUntil').value, jids } }); dash = null; }
+  catch (e) { $('#bfMsg').replaceChildren(el('div', { className: 'err', textContent: e.message })); return; }
+  loadBackfill();
+};
+$('#bfStop').onclick = async () => { await api('/api/backfill/stop', { json: {} }); loadBackfill(); };
+document.querySelector('[data-tab=exports]').addEventListener('click', loadBackfill);
+
+// ---------- results ----------
+const DAY = 864e5, WD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const HEAT = ['--h100', '--h200', '--h300', '--h400', '--h500', '--h600', '--h700'];
+const METRICS = { avg_read: 'Reads per post', read: 'Total reads', replies: 'Replies', reactions: 'Reactions', posts: 'Posts', read_rate: 'Read rate' };
+let selGroups = new Set(), slot = null;  // slot = {wd, h} picked on the heatmap
+
+const todayIST = () => new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
+const addDays = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * DAY).toISOString().slice(0, 10);
+const dow = d => (new Date(d + 'T00:00:00Z').getUTCDay() + 6) % 7;  // 0 = Monday
+const isoWeek = d => {
+  const t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + 3 - dow(d));  // Thursday of this week
+  const y = t.getUTCFullYear(), w = 1 + Math.floor((t - Date.UTC(y, 0, 1)) / DAY / 7);
+  return `${y}-W${String(w).padStart(2, '0')}`;
+};
+const weekStart = wk => {
+  const [y, w] = wk.split('-W').map(Number), j4 = new Date(Date.UTC(y, 0, 4)).toISOString().slice(0, 10);
+  return addDays(addDays(j4, -dow(j4)), (w - 1) * 7);
+};
+const monthEnd = m => { const [y, mo] = m.split('-').map(Number); return new Date(Date.UTC(y, mo, 0)).toISOString().slice(0, 10); };
+const nice = v => v === null || v === undefined || Number.isNaN(v) ? '–' : (Math.abs(v) >= 100 || Number.isInteger(v) ? Math.round(v).toLocaleString() : v.toFixed(1));
+
+function range() {
+  const t = todayIST(), p = $('#fPeriod').value;
+  switch (p) {
+    case '7d': return [addDays(t, -6), t];
+    case '30d': return [addDays(t, -29), t];
+    case '90d': return [addDays(t, -89), t];
+    case 'thisweek': return [addDays(t, -dow(t)), t];
+    case 'lastweek': { const s = addDays(t, -dow(t) - 7); return [s, addDays(s, 6)]; }
+    case 'thismonth': return [t.slice(0, 8) + '01', t];
+    case 'lastmonth': { const e = addDays(t.slice(0, 8) + '01', -1); return [e.slice(0, 8) + '01', e]; }
+    case 'thisyear': return [t.slice(0, 5) + '01-01', t];
+    case 'week': { const w = $('#fWeek').value; if (!w) return [null, null]; const s = weekStart(w); return [s, addDays(s, 6)]; }
+    case 'month': { const m = $('#fMonth').value; if (!m) return [null, null]; return [m + '-01', monthEnd(m)]; }
+    case 'custom': return [$('#fFrom').value || null, $('#fTo').value || null];
+    default: return [null, null];
+  }
+}
+const ENG = {
+  replied: p => p.replies > 0, noreply: p => !(p.replies > 0), reacted: p => +p.reactions > 0,
+  read: p => +p.read > 0, unread: p => p.read !== '' && p.read !== null && +p.read === 0,
+};
+function filtered(from, to, ignoreSlot) {
+  const ty = $('#fType').value, acc = $('#fAcc').value, ch = $('#fChat').value, eng = ENG[$('#fEng').value];
+  return dash.posts.filter(p => (!from || p.date >= from) && (!to || p.date <= to) &&
+    (!selGroups.size || selGroups.has(p.chat_jid)) && (!ty || p.type === ty) &&
+    (!acc || p.account === acc) && (!ch || (p.chat_type || (p.chat_jid.endsWith('@g.us') ? 'group' : 'personal')) === ch) &&
+    (!eng || eng(p)) &&
+    (ignoreSlot || !slot || (p.weekday === slot.wd && +p.time.slice(0, 2) === slot.h)));
+}
+function agg(ps) {
+  const has = k => ps.filter(p => p[k] !== '' && p[k] !== null && p[k] !== undefined);
+  const sum = k => ps.reduce((a, p) => a + (+p[k] || 0), 0);
+  const withR = has('read'), rr = has('read_rate'), mt = has('minutes_to_first_reply').map(p => +p.minutes_to_first_reply).sort((a, b) => a - b);
+  return {
+    posts: ps.length, read: sum('read'), delivered: sum('delivered'), replies: sum('replies'), reactions: sum('reactions'),
+    avg_read: withR.length ? sum('read') / withR.length : null,
+    avg_delivered: withR.length ? sum('delivered') / withR.length : null,
+    read_rate: rr.length ? rr.reduce((a, p) => a + +p.read_rate, 0) / rr.length : null,
+    people: new Set(ps.flatMap(p => p.responders || [])).size,
+    reply_rate: ps.length ? ps.filter(p => p.replies > 0).length / ps.length : null,
+    med_reply: mt.length ? mt[Math.floor(mt.length / 2)] : null,
+  };
+}
+const fmtMetric = (v, m) => v === null || v === undefined ? '–' : (m === 'read_rate' ? Math.round(v * 100) + '%' : nice(v));
+
+async function loadDash(cached) {
+  $('#results').classList.add('stale'); $('#rRun').disabled = true; $('#rMsg').textContent = 'Calculating…';
+  try {
+    dash = await api('/api/dashboard?' + (cached ? 'cached=1' : ''));
+    $('#rMsg').textContent = `Data updated ${dash.generated} · ${dash.posts.length} posts in ${Object.keys(dash.group_names || {}).length} groups`;
+  } catch (e) { $('#rMsg').textContent = 'Error: ' + e.message; }
+  $('#rRun').disabled = false; $('#results').classList.remove('stale');
+  if (!dash) return;
+  const weeks = [...new Set(dash.posts.map(p => p.week))].sort().reverse(), months = [...new Set(dash.posts.map(p => p.month))].sort().reverse();
+  fillSelect($('#fWeek'), weeks.map(w => [w, `${w} (from ${weekStart(w)})`]));
+  fillSelect($('#fMonth'), months.map(m => [m, new Date(m + '-01T00:00:00Z').toLocaleString('en', { month: 'long', year: 'numeric', timeZone: 'UTC' })]));
+  const gl = $('#fGroupList'), names = dash.group_names || {}, counts = {};
+  dash.posts.forEach(p => counts[p.chat_jid] = (counts[p.chat_jid] || 0) + 1);
+  gl.replaceChildren();
+  Object.keys(names).sort((a, b) => (counts[b] || 0) - (counts[a] || 0)).forEach(j => {
+    const cb = el('input', { type: 'checkbox', checked: selGroups.has(j) }); cb.dataset.jid = j;
+    cb.onchange = () => { cb.checked ? selGroups.add(j) : selGroups.delete(j); render(); };
+    gl.append(el('label', {}, cb, document.createTextNode(`${names[j]} (${counts[j] || 0} posts)`)));
+  });
+  // account filter: only shown when posts come from more than one of my accounts
+  const accs = dash.accounts || {}, used = [...new Set(dash.posts.map(p => p.account).filter(Boolean))];
+  fillSelect($('#fAcc'), [['', 'All'], ...used.map(a => [a, accs[a] ? `${accs[a]} (+${a})` : '+' + a])]);
+  $('#fAccWrap').hidden = used.length < 2;
+  render(); loadFiles();
+}
+function fillSelect(sel, opts) { const cur = sel.value; sel.replaceChildren(...opts.map(([v, t]) => el('option', { value: v, textContent: t }))); if (cur) sel.value = cur; }
+function syncGroupChecks() { document.querySelectorAll('#fGroupList input').forEach(cb => cb.checked = selGroups.has(cb.dataset.jid)); }
+
+function render() {
+  if (!dash) return;
+  const p = $('#fPeriod').value;
+  $('#fWeek').hidden = p !== 'week'; $('#fMonth').hidden = p !== 'month'; $('#fCustom').hidden = p !== 'custom';
+  const names = dash.group_names || {};
+  $('#fGroups summary').textContent = !selGroups.size ? 'All chats ▾' : selGroups.size === 1 ? (names[[...selGroups][0]] + ' ▾') : `${selGroups.size} chats ▾`;
+  const [from, to] = range(), m = $('#fMetric').value;
+  const cur = agg(filtered(from, to));
+
+  // active filter chips
+  const chips = $('#fChips'); chips.replaceChildren();
+  const chip = (label, clear) => { const b = el('button', { textContent: '×', title: 'Remove filter' }); b.onclick = clear; chips.append(el('span', { className: 'chip' }, label, b)); };
+  [...selGroups].forEach(j => chip('Group: ' + (names[j] || j), () => { selGroups.delete(j); syncGroupChecks(); render(); }));
+  if ($('#fType').value) chip('Type: ' + $('#fType').value, () => { $('#fType').value = ''; render(); });
+  for (const [id, name] of [['#fAcc', 'Account'], ['#fChat', 'Chats'], ['#fEng', 'Engagement']]) {
+    const s = $(id); if (s.value) chip(`${name}: ${s.options[s.selectedIndex].text}`, () => { s.value = ''; render(); });
+  }
+  if (slot) chip(`${WD[slot.wd]} ${String(slot.h).padStart(2, '0')}:00`, () => { slot = null; render(); });
+
+  // KPI tiles, with change vs the previous period of the same length
+  let prev = null;
+  if (from && to) { const len = (Date.parse(to) - Date.parse(from)) / DAY + 1; prev = agg(filtered(addDays(from, -len), addDays(from, -1))); }
+  const st = $('#rStats'); st.replaceChildren();
+  [['posts', 'Posts', 'n'], ['avg_read', 'Avg reads / post', 'n'], ['read_rate', 'Read rate (read ÷ sent)', '%'], ['replies', 'Replies', 'n'],
+   ['people', 'People who replied', 'n'], ['reactions', 'Reactions', 'n'], ['reply_rate', 'Posts that got a reply', '%'], ['med_reply', 'Median min to 1st reply', 'n', true]]
+    .forEach(([k, label, kind, lowerBetter]) => {
+      const v = cur[k], b = el('b', { textContent: kind === '%' ? (v === null ? '–' : Math.round(v * 100) + '%') : nice(v) });
+      if (prev && prev[k] !== null && v !== null && prev[k] !== 0) {
+        const ch = (v - prev[k]) / Math.abs(prev[k]), good = lowerBetter ? ch < 0 : ch > 0;
+        if (Math.abs(ch) >= 0.005) b.append(el('span', { className: 'delta ' + (good ? 'up' : 'down'), textContent: (ch > 0 ? '▲ ' : '▼ ') + Math.round(Math.abs(ch) * 100) + '%', title: 'vs the previous period of the same length' }));
+      }
+      st.append(el('div', { className: 'stat' }, b, el('span', { textContent: label })));
+    });
+
+  trendChart(from, to, m);
+  groupChart(from, to, m);
+  heatChart(filtered(from, to, true));
+  groupsTable(filtered(from, to), from, to);
+  renderTop(filtered(from, to));
+  renderPosts();
+}
+
+// ----- top members: fastest readers and top reactors -----
+let topPs = [];
+function topMembers(ps) {
+  const live = ps.filter(p => p.source === 'live'), rd = new Map(), rc = new Map(), perChat = {};
+  live.forEach(p => perChat[p.chat_jid] = (perChat[p.chat_jid] || 0) + 1);
+  live.forEach(p => {
+    (p.readers || []).forEach(([ix, m], i) => { const r = rd.get(ix) || { mins: [], first3: 0, chats: new Set() }; r.mins.push(m); r.chats.add(p.chat_jid); if (i < 3) r.first3++; rd.set(ix, r); });
+    (p.reactors || []).forEach(([ix, e]) => { const r = rc.get(ix) || {}; r[e] = (r[e] || 0) + 1; rc.set(ix, r); });
+  });
+  const med = xs => { const s = [...xs].sort((a, b) => a - b), k = s.length >> 1; return s.length % 2 ? s[k] : (s[k - 1] + s[k]) / 2; };
+  // same rule as analyze.py: read >= 3 and >= 20% of my posts in the chats this person is in (all, if fewer than 3)
+  const readers = [...rd].map(([ix, r]) => ({ ix, r, avail: [...r.chats].reduce((a, j) => a + perChat[j], 0) }))
+    .filter(({ r, avail }) => r.mins.length >= Math.min(avail, Math.max(3, Math.ceil(avail * 0.2))))
+    .map(({ ix, r, avail }) => ({ ix, reads: r.mins.length, avail, med: med(r.mins), first3: r.first3 }))
+    .sort((a, b) => a.med - b.med || b.reads - a.reads).slice(0, 10);
+  const reactors = [...rc].map(([ix, em]) => {
+    const n = Object.values(em).reduce((a, b) => a + b, 0);
+    return { ix, n, rate: live.length ? n / live.length : null, emojis: Object.entries(em).sort((a, b) => b[1] - a[1]).slice(0, 3).map(e => e[0]).join('') };
+  }).sort((a, b) => b.n - a.n).slice(0, 10);
+  return { live: live.length, readers, reactors };
+}
+function renderTop(ps) {
+  if (ps) topPs = ps;
+  const names = dash.group_names || {}, counts = {};
+  topPs.forEach(p => counts[p.chat_jid] = (counts[p.chat_jid] || 0) + 1);
+  const jids = Object.keys(counts).sort((a, b) => counts[b] - counts[a]), sel = $('#tmGroup'), cur = sel.value;
+  sel.replaceChildren(...jids.map(j => el('option', { value: j, textContent: `${names[j] || j} (${counts[j]} posts)` })),
+    el('option', { value: '*', textContent: 'All chats in this view, combined' }));
+  sel.value = jids.includes(cur) || cur === '*' ? cur : (jids[0] || '*');
+  const t = topMembers(sel.value === '*' ? topPs : topPs.filter(p => p.chat_jid === sel.value));
+  $('#tmScope').textContent = `(${t.live} of my posts with read data)`;
+  const ppl = dash.people || [], pct = v => v === null ? '–' : Math.round(v * 100) + '%';
+  const who = r => ({ ...r, name: (ppl[r.ix] || {}).name || '', phone: (ppl[r.ix] || {}).phone ? '+' + ppl[r.ix].phone : '–' });
+  const nameCol = ['name', 'Name', 0, v => v || el('span', { className: 'muted', textContent: '(no name)' })];
+  if (!dash.people) $('#tmScope').textContent = '(press “Refresh numbers” to calculate)';
+  table($('#tmRead'), t.readers.map((r, i) => who({ ...r, rank: i + 1, reads: `${r.reads}/${r.avail}` })),
+    [['rank', '#', 1], nameCol, ['phone', 'Number'], ['med', 'Median min to read', 1, nice], ['reads', 'Posts read', 1], ['first3', 'First 3', 1]]);
+  table($('#tmReact'), t.reactors.map((r, i) => who({ ...r, rank: i + 1 })),
+    [['rank', '#', 1], nameCol, ['phone', 'Number'], ['n', 'Posts reacted', 1], ['rate', 'Of posts', 1, pct], ['emojis', 'Emojis']]);
+}
+
+// ----- tiny SVG helpers -----
+const NS = 'http://www.w3.org/2000/svg';
+const sv = (tag, attrs = {}, text) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text !== undefined) e.textContent = text; return e; };
+const barV = (x, y, w, h, r = 4) => { r = Math.min(r, w / 2, h); return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`; };
+const barH = (x, y, w, h, r = 4) => { r = Math.min(r, h / 2, w); return `M${x},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h - r}Q${x + w},${y + h} ${x + w - r},${y + h}H${x}Z`; };
+function ticks(max) {
+  if (max <= 0) return [0, 1];
+  const mag = Math.pow(10, Math.floor(Math.log10(max))), n = max / mag, s = (n > 5 ? 2 : n > 2 ? 1 : 0.5) * mag, t = [];
+  for (let v = 0; v < max + s - 1e-9; v += s) t.push(+v.toFixed(6));
+  return t;
+}
+function tip(e, rows) {
+  const t = $('#tip');
+  t.replaceChildren(...rows.map(([v, k], i) => i === 0 ? el('b', { textContent: v }) : el('div', {}, el('span', { className: 'k', textContent: k + ': ' }), document.createTextNode(v))));
+  t.hidden = false;
+  t.style.left = Math.min(e.clientX + 14, innerWidth - t.offsetWidth - 8) + 'px';
+  t.style.top = Math.min(e.clientY + 14, innerHeight - t.offsetHeight - 8) + 'px';
+}
+const untip = () => { $('#tip').hidden = true; };
+function hoverable(node, rowsFn, onClick, label) {
+  node.classList.add('mark'); node.setAttribute('tabindex', '0'); node.setAttribute('role', 'button'); node.setAttribute('aria-label', label);
+  node.addEventListener('pointermove', e => tip(e, rowsFn())); node.addEventListener('pointerleave', untip);
+  node.addEventListener('focus', () => { const r = node.getBoundingClientRect(); tip({ clientX: r.right, clientY: r.top }, rowsFn()); });
+  node.addEventListener('blur', untip);
+  if (onClick) {
+    node.addEventListener('click', () => { untip(); onClick(); });
+    node.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); untip(); onClick(); } });
+  }
+}
+
+const keyOf = (d, gran) => gran === 'day' ? d : gran === 'week' ? isoWeek(d) : d.slice(0, 7);
+function bucketKeys(from, to, gran) {
+  const ds = filtered(null, null).map(p => p.date).sort();
+  from = from || ds[0]; to = to || ds[ds.length - 1];
+  if (!from || !to) return [];
+  const out = [];
+  for (let d = from; d <= to && out.length <= 400; d = addDays(d, 1)) { const k = keyOf(d, gran); if (out[out.length - 1] !== k) out.push(k); }
+  return out;
+}
+function bucketRange(k, gran) { if (gran === 'day') return [k, k]; if (gran === 'week') { const s = weekStart(k); return [s, addDays(s, 6)]; } return [k + '-01', monthEnd(k)]; }
+function bucketLabel(k, gran) {
+  const d = gran === 'week' ? weekStart(k) : gran === 'day' ? k : k + '-01';
+  return new Date(d + 'T00:00:00Z').toLocaleDateString('en', gran === 'month' ? { month: 'short', year: '2-digit', timeZone: 'UTC' } : { day: 'numeric', month: 'short', timeZone: 'UTC' });
+}
+
+function trendChart(from, to, m) {
+  const gran = $('#fGran').value, box = $('#trendChart'); box.replaceChildren();
+  $('#trendTitle').textContent = `${METRICS[m]} by ${gran}`;
+  const keys = bucketKeys(from, to, gran), by = {};
+  filtered(from, to).forEach(p => (by[keyOf(p.date, gran)] = by[keyOf(p.date, gran)] || []).push(p));
+  const data = keys.map(k => { const a = agg(by[k] || []); return { key: k, a, v: a[m] }; });
+  if (!data.some(d => d.a.posts)) { box.append(el('p', { className: 'muted', textContent: 'No posts in this period.' })); return; }
+  const W = 560, H = 240, L = 44, B = 26, T = 8, R = 6, iw = W - L - R, ih = H - T - B;
+  const max = Math.max(...data.map(d => d.v || 0)), tk = ticks(m === 'read_rate' ? Math.min(1, max || 1) : max), top = tk[tk.length - 1] || 1;
+  const svg = sv('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `${METRICS[m]} by ${gran}` });
+  tk.forEach(v => {
+    const y = T + ih - ih * v / top;
+    svg.append(sv('line', { x1: L, x2: W - R, y1: y, y2: y, stroke: v === 0 ? 'var(--axis)' : 'var(--grid)', 'stroke-width': 1 }));
+    svg.append(sv('text', { x: L - 6, y: y + 4, 'text-anchor': 'end' }, fmtMetric(v, m)));
+  });
+  const step = iw / data.length, bw = Math.max(2, Math.min(36, step - 2)), every = Math.ceil(data.length / 8);
+  data.forEach((d, i) => {
+    const x = L + i * step + (step - bw) / 2, h = d.v ? ih * d.v / top : 0, g = sv('g'), [s, e] = bucketRange(d.key, gran);
+    g.append(sv('rect', { x: L + i * step, y: T, width: step, height: ih, fill: 'transparent' }));  // hit area: the whole column
+    if (h > 0) g.append(sv('path', { d: barV(x, T + ih - h, bw, h), fill: 'var(--series-1)' }));
+    hoverable(g, () => [[fmtMetric(d.v, m), ''], [s === e ? s : `${s} → ${e}`, 'Period'], [String(d.a.posts), 'Posts'],
+      [nice(d.a.avg_read), 'Avg reads'], [String(d.a.replies), 'Replies'], [String(d.a.reactions), 'Reactions']],
+      d.a.posts ? () => { $('#fPeriod').value = 'custom'; $('#fFrom').value = s; $('#fTo').value = e; $('#fGran').value = gran === 'month' ? 'week' : 'day'; render(); } : null,
+      `${bucketLabel(d.key, gran)}: ${fmtMetric(d.v, m)}`);
+    svg.append(g);
+    if (i % every === 0) svg.append(sv('text', { x: L + i * step + step / 2, y: H - 8, 'text-anchor': 'middle' }, bucketLabel(d.key, gran)));
+  });
+  box.append(svg);
+}
+
+function groupChart(from, to, m) {
+  const box = $('#groupChart'); box.replaceChildren(); $('#groupTitle').textContent = `${METRICS[m]} by group`;
+  const by = {}, names = dash.group_names || {};
+  filtered(from, to).forEach(p => (by[p.chat_jid] = by[p.chat_jid] || []).push(p));
+  const data = Object.entries(by).map(([j, list]) => { const a = agg(list); return { j, name: names[j] || list[0].group, a, v: a[m] }; })
+    .sort((a, b) => (b.v || 0) - (a.v || 0)).slice(0, 12);
+  if (!data.length) { box.append(el('p', { className: 'muted', textContent: 'No posts in this period.' })); return; }
+  const rowH = 28, L = 160, R = 56, W = 560, H = data.length * rowH + 8, iw = W - L - R, max = Math.max(...data.map(d => d.v || 0)) || 1;
+  const svg = sv('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `${METRICS[m]} by group` });
+  svg.append(sv('line', { x1: L, x2: L, y1: 0, y2: H - 4, stroke: 'var(--axis)' }));
+  data.forEach((d, i) => {
+    const y = 4 + i * rowH, w = d.v ? iw * d.v / max : 0, g = sv('g');
+    g.append(sv('rect', { x: 0, y, width: W, height: rowH, fill: 'transparent' }));
+    g.append(sv('text', { x: L - 8, y: y + rowH / 2 + 4, 'text-anchor': 'end' }, d.name.length > 24 ? d.name.slice(0, 23) + '…' : d.name));
+    if (w > 0) g.append(sv('path', { d: barH(L, y + 6, w, rowH - 12), fill: 'var(--series-1)' }));
+    g.append(sv('text', { x: L + w + 6, y: y + rowH / 2 + 4, style: 'fill:var(--ink)' }, fmtMetric(d.v, m)));
+    hoverable(g, () => [[fmtMetric(d.v, m), ''], [d.name, 'Group'], [String(d.a.posts), 'Posts'], [nice(d.a.avg_read), 'Avg reads'],
+      [String(d.a.replies), 'Replies'], [String(d.a.people), 'People replying']],
+      () => { selGroups = new Set([d.j]); syncGroupChecks(); render(); }, `${d.name}: ${fmtMetric(d.v, m)}`);
+    svg.append(g);
+  });
+  box.append(svg);
+}
+
+function heatChart(ps) {
+  const box = $('#heatChart'); box.replaceChildren();
+  const cells = {}; ps.forEach(p => { const k = p.weekday + '-' + +p.time.slice(0, 2); (cells[k] = cells[k] || []).push(p); });
+  const vals = Object.values(cells).map(l => agg(l).avg_read).filter(v => v !== null);
+  if (!ps.length) { box.append(el('p', { className: 'muted', textContent: 'No posts in this period.' })); return; }
+  const max = vals.length ? Math.max(...vals) : 0, cw = 24, ch = 24, L = 40, T = 18, W = L + 24 * cw + 4, H = T + 7 * ch + 28;
+  const svg = sv('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Average reads per post by weekday and hour' });
+  for (let h = 0; h < 24; h += 2) svg.append(sv('text', { x: L + h * cw + cw / 2, y: T - 5, 'text-anchor': 'middle' }, String(h).padStart(2, '0')));
+  WD.forEach((d, wd) => {
+    svg.append(sv('text', { x: L - 8, y: T + wd * ch + ch / 2 + 4, 'text-anchor': 'end' }, d));
+    for (let h = 0; h < 24; h++) {
+      const list = cells[wd + '-' + h], x = L + h * cw, y = T + wd * ch;
+      if (!list) { svg.append(sv('rect', { x: x + 1, y: y + 1, width: cw - 2, height: ch - 2, rx: 3, fill: '#f4f5f7' })); continue; }
+      const a = agg(list), v = a.avg_read, step = v === null || !max ? 0 : Math.min(6, Math.floor(v / max * 6.999)), g = sv('g');
+      const picked = slot && slot.wd === wd && slot.h === h;
+      g.append(sv('rect', { x: x + 1, y: y + 1, width: cw - 2, height: ch - 2, rx: 3, fill: v === null ? '#e7e7e7' : `var(${HEAT[step]})`,
+        stroke: picked ? 'var(--ink)' : 'none', 'stroke-width': 2 }));
+      const hh = String(h).padStart(2, '0');
+      hoverable(g, () => [[v === null ? 'no read data' : nice(v) + ' reads per post', ''], [`${d} ${hh}:00–${hh}:59`, 'When'],
+        [String(a.posts), 'Posts'], [nice(a.replies / a.posts), 'Replies per post'], [nice(a.reactions / a.posts), 'Reactions per post']],
+        () => { slot = picked ? null : { wd, h }; render(); if (slot) $('#pTable').scrollIntoView({ behavior: 'smooth', block: 'start' }); },
+        `${d} ${hh}:00, ${a.posts} posts, ${v === null ? 'no read data' : nice(v) + ' reads per post'}`);
+      svg.append(g);
+    }
+  });
+  const ly = T + 7 * ch + 10;
+  svg.append(sv('text', { x: L, y: ly + 10 }, 'fewer reads'));
+  HEAT.forEach((c, i) => svg.append(sv('rect', { x: L + 66 + i * 20, y: ly, width: 18, height: 12, rx: 2, fill: `var(${c})` })));
+  svg.append(sv('text', { x: L + 66 + 7 * 20 + 6, y: ly + 10 }, `more reads (max ${nice(max)} per post) · grey = no posts`));
+  box.append(svg);
+}
+
+function groupsTable(ps, from, to) {
+  const names = dash.group_names || {}, by = {};
+  ps.forEach(p => (by[p.chat_jid] = by[p.chat_jid] || []).push(p));
+  const rows = Object.entries(by).map(([j, list]) => {
+    const a = agg(list), act = Object.entries((dash.activity || {})[j] || {}).filter(([d]) => (!from || d >= from) && (!to || d <= to)).reduce((s, [, n]) => s + n, 0);
+    return { group: names[j] || list[0].group, posts: a.posts, avg_delivered: a.avg_delivered, avg_read: a.avg_read, read_rate: a.read_rate,
+      reactions: a.reactions, replies: a.replies, people: a.people, reply_rate: a.reply_rate, med_reply: a.med_reply, activity: act };
+  }).sort((a, b) => b.posts - a.posts);
+  const pct = v => v === null ? '–' : Math.round(v * 100) + '%';
+  table($('#wTable'), rows, [['group', 'Group'], ['posts', 'My posts', 1], ['avg_delivered', 'Avg delivered', 1, nice], ['avg_read', 'Avg read', 1, nice],
+    ['read_rate', 'Read rate', 1, pct], ['reactions', 'Reactions', 1], ['replies', 'Replies', 1], ['people', 'People replying', 1],
+    ['reply_rate', 'Posts w/ reply', 1, pct], ['med_reply', 'Median min to reply', 1, nice], ['activity', 'All msgs in group', 1]]);
+}
+
+function renderPosts() {
+  const [from, to] = range(), q = $('#pSearch').value.toLowerCase(), mediaOnly = $('#pMediaOnly').checked;
+  let ps = filtered(from, to).filter(p => (!mediaOnly || p.type !== 'text') && (!q || [p.text, p.link, p.media_id, p.filename, p.group].join(' ').toLowerCase().includes(q)));
+  if (sortKey) ps = [...ps].sort((a, b) => ((+a[sortKey] || 0) - (+b[sortKey] || 0) || String(a[sortKey]).localeCompare(String(b[sortKey]))) * sortDir);
+  $('#pCount').textContent = `(${ps.length} in this view${ps.length > 500 ? ', showing first 500' : ''} · click a column to sort)`;
+  viewPosts = ps;
+  const accs = dash.accounts || {}, multiAcc = new Set(dash.posts.map(p => p.account).filter(Boolean)).size > 1;
+  table($('#pTable'), ps.slice(0, 500), [['date', 'Date'], ['time', 'Time'], ['group', 'Chat'], ['type', 'Type'],
+    ...(multiAcc ? [['account', 'From account', 0, v => v ? (accs[v] || '+' + v) : '']] : []),
+    ['message_id', 'Preview', 0, (v, p) => preview(p)],
+    ['text', 'Text / file', 0, (v, p) => el('div', { className: 'text', title: v, textContent: v || p.filename || '' })],
+    ['delivered', 'Delivered', 1], ['read', 'Read', 1], ['played', 'Played', 1], ['reads_within_1h', 'Read ≤1h', 1],
+    ['reactions', 'Reactions', 1, (v, p) => fmt(v) + (p.top_reactions ? ' ' + p.top_reactions : '')], ['replies', 'Replies', 1],
+    ['unique_responders', 'People', 1], ['minutes_to_first_reply', 'Min to reply', 1],
+    ['link', 'Link', 0, v => v ? el('span', { className: 'text', title: v, textContent: v }) : ''],
+    ['media_id', 'Media ID', 0, v => v ? el('span', { className: 'tag', title: 'Same ID = same file posted in several groups', textContent: v }) : '']], false, true);
+}
+let viewPosts = [];
+function downloadView() {
+  const cols = ['date', 'time', 'group', 'chat_type', 'account', 'type', 'text', 'filename', 'link', 'media_id', 'sent', 'delivered', 'read', 'played', 'read_rate',
+    'reads_within_1h', 'reactions', 'top_reactions', 'replies', 'unique_responders', 'minutes_to_first_reply'];
+  const esc = v => { v = v === null || v === undefined ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  const csv = '﻿' + [cols.join(','), ...viewPosts.map(p => cols.map(c => esc(p[c])).join(','))].join('\r\n');
+  const [from, to] = range(), a = el('a', { href: URL.createObjectURL(new Blob([csv], { type: 'text/csv' })), download: `posts_${from || 'all'}_${to || 'all'}.csv` });
+  document.body.append(a); a.click(); a.remove();
+}
+const mediaUrl = (kind, p) => `/media/${kind}?chat=${encodeURIComponent(p.chat_jid)}&id=${encodeURIComponent(p.message_id)}`;
+function preview(p) {
+  if (p.type === 'text' || !p.message_id) return '';
+  const box = el('div', { className: 'prev' });
+  const showFull = async () => {
+    box.replaceChildren(el('span', { className: 'muted small', textContent: 'loading… (may ask your phone)' }));
+    const r = await fetch(mediaUrl('full', p));
+    if (!r.ok) { const d = await r.json().catch(() => ({})); box.replaceChildren(el('span', { className: 'muted small', title: d.error || '', textContent: 'unavailable ⓘ' })); return; }
+    const url = URL.createObjectURL(await r.blob()), ct = r.headers.get('Content-Type') || '';
+    const a = el('a', { href: url, target: '_blank', title: 'Open full size' });
+    a.append(ct.startsWith('video') ? el('video', { src: url, muted: true, preload: 'metadata' }) :
+             ct.startsWith('image') ? el('img', { src: url }) : el('span', { textContent: '📄 open' }));
+    box.replaceChildren(a);
+  };
+  const btn = el('button', { className: 'btn ghost show-media', textContent: p.type === 'video' ? '▶ Show' : 'Show' });
+  btn.onclick = showFull;
+  const img = el('img', { src: mediaUrl('thumb', p), loading: 'lazy', title: 'Click for full size' });
+  img.onerror = () => box.replaceChildren(btn);
+  img.onclick = () => window.open(mediaUrl('full', p), '_blank');
+  box.append(img);
+  return box;
+}
+function table(t, rows, cols, plain, sortable) {
+  t.replaceChildren();
+  const hr = el('tr');
+  cols.forEach(([k, label, num]) => {
+    const th = el('th', { className: num ? 'num' : '', textContent: label + (sortable && sortKey === k ? (sortDir > 0 ? ' ▲' : ' ▼') : '') });
+    if (sortable) th.onclick = () => { sortDir = sortKey === k ? -sortDir : -1; sortKey = k; renderPosts(); };
+    hr.append(th);
+  });
+  t.append(el('thead', {}, hr));
+  const tb = el('tbody');
+  if (!rows.length) tb.append(el('tr', {}, el('td', { className: 'muted', colSpan: cols.length, textContent: 'Nothing for this selection.' })));
+  rows.forEach(r => {
+    const tr = el('tr');
+    cols.forEach(([k, , num, f]) => {
+      const v = f ? f(r[k], r) : fmt(r[k]);
+      tr.append(el('td', { className: num ? 'num' : '' }, v instanceof Node ? v : String(v)));
+    });
+    tb.append(tr);
+  });
+  t.append(tb);
+}
+let filesData = [];
+async function loadFiles() { filesData = await api('/api/files'); renderFiles(); }
+function renderFiles() {
+  const k = $('#flKind').value, q = $('#flSearch').value.toLowerCase();
+  const fs = filesData.filter(f => (!k || (k === 'other' ? !/^(report_|summary_|posts_|top_members_)/.test(f.name) : f.name.startsWith(k))) && (!q || f.name.toLowerCase().includes(q)));
+  table($('#fTable'), fs, [['name', 'File', 0, v => el('a', { href: '/files/' + encodeURIComponent(v), textContent: v })],
+    ['size', 'Size', 1, v => v > 1e6 ? (v / 1e6).toFixed(1) + ' MB' : Math.ceil(v / 1e3) + ' KB'], ['modified', 'Updated']]);
+}
+$('#rRun').onclick = () => loadDash(false);
+$('#rCsv').onclick = downloadView;
+$('#flKind').onchange = renderFiles; $('#flSearch').oninput = renderFiles;
+$('#tmGroup').onchange = () => renderTop();
+['#fPeriod', '#fWeek', '#fMonth', '#fFrom', '#fTo', '#fType', '#fGran', '#fMetric', '#fAcc', '#fChat', '#fEng'].forEach(id => $(id).addEventListener('change', render));
+$('#fGroupSearch').oninput = () => { const q = $('#fGroupSearch').value.toLowerCase(); document.querySelectorAll('#fGroupList label').forEach(l => l.hidden = q && !l.textContent.toLowerCase().includes(q)); };
+$('#fGroupClear').onclick = () => { selGroups.clear(); syncGroupChecks(); render(); };
+$('#fPeriod').addEventListener('change', () => { if ($('#fPeriod').value === 'custom' && !$('#fFrom').value) { $('#fTo').value = todayIST(); $('#fFrom').value = addDays(todayIST(), -29); render(); } });
+document.addEventListener('click', e => { const d = $('#fGroups'); if (d.open && !d.contains(e.target)) d.open = false; });
+$('#pSearch').oninput = renderPosts; $('#pMediaOnly').onchange = renderPosts;
+$('#pShowAll').onclick = async () => { for (const b of [...document.querySelectorAll('#pTable .show-media')].slice(0, 30)) await b.onclick(); };  // max 30 at a time: older files are requested from the phone one by one
+
+// ---------- settings ----------
+async function loadSettings() {
+  if (!status) await loadStatus();
+  $('#sName').value = status.config.my_export_name || '';
+  $('#sWindow').value = status.config.reply_window_hours || 24;
+  $('#sContacts').checked = !!status.config.use_contact_names;
+  $('#aStart').checked = status.autostart;
+  $('#aDaily').checked = !!status.schedule;
+  $('#aMsg').textContent = status.schedule ? 'Next daily run: ' + status.schedule : '';
+}
+$('#sSave').onclick = async () => {
+  await api('/api/config', { json: { my_export_name: $('#sName').value.trim(), reply_window_hours: +$('#sWindow').value || 24 } });
+  $('#sMsg').textContent = 'Saved.'; dash = null;
+};
+$('#aSave').onclick = async () => {
+  try {
+    await api('/api/autostart', { json: { enable: $('#aStart').checked } });
+    await api('/api/schedule', { json: { enable: $('#aDaily').checked, time: $('#aTime').value } });
+    await loadStatus(); loadSettings(); $('#aMsg').textContent = 'Saved. ' + $('#aMsg').textContent;
+  } catch (e) { $('#aMsg').textContent = 'Error: ' + e.message; }
+};
+document.querySelector('[data-tab=settings]').addEventListener('click', loadSettings);
+$('#sContacts').onchange = async () => { await api('/api/config', { json: { use_contact_names: $('#sContacts').checked } }); dash = null; };
+const dMsg = (cls, text) => $('#dMsg').replaceChildren(el('div', { className: cls, textContent: text }));
+$('#dPersonal').onclick = async () => {
+  if (!confirm('Delete all stored data from personal (one-to-one) chats?\n\nGroup data is kept. This cannot be undone.')) return;
+  try {
+    const r = await api('/api/data/purge-personal', { json: {} }), d = r.deleted || {};
+    dMsg('ok', `Deleted ${d.messages || 0} messages, ${d.receipts || 0} receipts, ${d.reactions || 0} reactions, ${d.chats || 0} chats and ${d.media_folders || 0} media folders from personal chats.`);
+    dash = null;
+  } catch (e) { dMsg('err', e.message); }
+  loadStatus();
+};
+$('#dAll').onclick = async () => {
+  const t = prompt('This unlinks WhatsApp and permanently deletes ALL collected data, contacts, media, exports, reports and settings on this PC.\n\nType DELETE to confirm:');
+  if (t !== 'DELETE') { if (t !== null) dMsg('err', 'Not deleted: you have to type DELETE exactly.'); return; }
+  try {
+    const r = await api('/api/data/delete-all', { json: { confirm: 'DELETE' } });
+    dMsg('ok', 'Everything was deleted.' + (r.warnings && r.warnings.length ? ' Note: ' + r.warnings.join('; ') + ' — also remove this PC on your phone under Linked devices.' : ''));
+    dash = null;
+  } catch (e) { dMsg('err', e.message); }
+  loadStatus();
+};
+
+// ---------- accounts / device ----------
+const devResult = (cls, text) => $('#devResult').replaceChildren(el('div', { className: cls, textContent: text }));
+const mb = v => v > 1e6 ? (v / 1e6).toFixed(1) + ' MB' : Math.ceil(v / 1e3) + ' KB';
+const devAcc = () => $('#devAcc').value || 'main';
+const devAccName = () => { const a = (status && status.accounts || []).find(x => x.id === devAcc()); return a ? accName(a) : 'this account'; };
+async function loadDevice() {
+  let d; try { d = await api('/api/device?account=' + encodeURIComponent(devAcc())); } catch (e) { $('#devInfo').textContent = e.message; return; }
+  const a = d.account, s = d.stats || {};
+  $('#devName').value = d.device_name || ''; $('#devMedia').checked = d.auto_save_media !== false; $('#devPersonal').checked = d.record_personal !== false;
+  const data = s.messages !== undefined ? `${s.messages} messages · ${s.groups} groups · ${s.personal_chats} personal chats` : 'no data yet';
+  if (a && a.linked) {
+    $('#devInfo').replaceChildren(el('div', {},
+      el('b', { textContent: a.name || 'WhatsApp account' }), ` · +${a.phone}`,
+      el('span', { className: 'muted' }, `  ·  ${a.connected ? 'connected' : 'not connected'}${d.linked_at ? '  ·  linked ' + d.linked_at : ''}  ·  ${data}`)));
+  } else if (a) {
+    $('#devInfo').textContent = `Not linked yet: scan its QR code on the Connection tab. (${data})`;
+  } else {
+    $('#devInfo').textContent = (d.linked_at ? `Linked since ${d.linked_at}, but syncing is off for this account (start it on the Connection tab).` : 'Not linked.') + ` ${data}.`;
+  }
+  $('#otherInfo').textContent = 'Groups and posts in this account\'s data that came from a WhatsApp account linked here before (for example a test account). Press Check to count them.';
+  const box = $('#archBox'); box.replaceChildren();
+  if (d.archives.length) {
+    box.append(el('p', { className: 'muted small', textContent: 'Archived data from earlier or removed accounts (in data\\archive; not used in reports):' }));
+    d.archives.forEach(x => {
+      const del = el('button', { className: 'btn ghost', textContent: 'Delete' });
+      del.onclick = async () => {
+        if (!confirm(`Permanently delete archive ${x.name}?`)) return;
+        try { await api('/api/archive/delete', { json: { name: x.name } }); loadDevice(); } catch (e) { devResult('err', e.message); }
+      };
+      box.append(el('div', { className: 'row small' }, `${x.name} (${mb(x.size)})`, del));
+    });
+  }
+}
+$('#devAcc').onchange = () => { $('#devResult').replaceChildren(); loadDevice(); };
+$('#devSave').onclick = async () => {
+  try {
+    await api('/api/device/settings', { json: { device_name: $('#devName').value, auto_save_media: $('#devMedia').checked, record_personal: $('#devPersonal').checked, restart: true } });
+    $('#devMsg').textContent = ' Saved.'; loadDevice();
+  } catch (e) { $('#devMsg').textContent = ' ' + e.message; }
+};
+$('#otherCheck').onclick = async () => {
+  $('#otherInfo').textContent = 'Asking WhatsApp which groups this account is in…';
+  try {
+    const d = await api(`/api/device?other=1&account=${encodeURIComponent(devAcc())}`), a = d.account || {};
+    if (!a.linked) throw new Error('Link and start syncing this account first.');
+    if (a.other_error) throw new Error(a.other_error);
+    const o = a.other;
+    $('#otherInfo').textContent = (o.chats || o.old_posts_in_shared_groups)
+      ? `Found ${o.chats} chats (${o.messages} messages) this account is not part of, and ${o.old_posts_in_shared_groups} posts by another account in shared groups. This account is in ${o.joined_groups} groups.`
+      : `Nothing to remove: all data belongs to this account (${o.joined_groups} groups).`;
+  } catch (e) { $('#otherInfo').textContent = 'Could not check: ' + e.message; }
+};
+$('#otherPurge').onclick = async () => {
+  if (!confirm(`Remove data that doesn't belong to ${devAccName()}?\n\n• Groups and chats it is NOT a member of are deleted from its data (messages, receipts, reactions, media).\n• Posts made by another account in groups you share are kept as normal group messages but no longer counted as yours.\n\nOther linked accounts are not touched. This cannot be undone.`)) return;
+  devResult('note', 'Removing…');
+  try {
+    const r = await api('/api/data/purge-other-accounts', { json: { account: devAcc() } }), d = r.deleted || {};
+    devResult('ok', `Removed ${d.chats || 0} chats and ${d.messages || 0} messages, ${d.receipts || 0} receipts, ${d.reactions || 0} reactions, ${d.media_folders || 0} media folders; ${d.old_posts_in_shared_groups || 0} posts by the other account are no longer counted as yours. Kept ${d.joined_groups} groups of this account.`);
+    dash = null; $('#otherCheck').click();
+  } catch (e) { devResult('err', e.message); }
+  loadStatus();
+};
+$('#dUnlink').onclick = async () => {
+  if (!confirm(`Unlink ${devAccName()}?\n\nThis PC disappears from that phone's Linked devices and stops collecting for it. Its data stays here. Other accounts keep syncing.`)) return;
+  try { await api('/api/device/unlink', { json: { account: devAcc() } }); devResult('ok', 'Unlinked. To link it again use “Link again…”.'); }
+  catch (e) { devResult('err', e.message); }
+  loadStatus(); loadDevice();
+};
+$('#devSwitch').onclick = async () => {
+  const mode = document.querySelector('input[name=oldData]:checked').value;
+  const what = { archive: 'Its data will be moved to data\\archive (kept, not used in reports).', erase: 'Its data will be PERMANENTLY erased.', keep: 'Its data is kept. Scanning with the same phone re-syncs its history.' }[mode];
+  if (!confirm(`Unlink ${devAccName()} and show a new QR code in its place?\n\n${what}\n\nOther accounts are not affected.`)) return;
+  devResult('note', 'Working…');
+  try {
+    await api('/api/device/switch', { json: { account: devAcc(), old_data: mode } });
+    devResult('ok', 'Done. Opening the Connection tab: scan the QR code.');
+    dash = null; loadDevice();
+    setTimeout(() => document.querySelector('nav button[data-tab=connect]').click(), 1200);
+  } catch (e) { devResult('err', e.message); }
+  loadStatus();
+};
+$('#devRemove').onclick = async () => {
+  const erase = document.querySelector('input[name=oldData]:checked').value === 'erase';
+  const main = devAcc() === 'main';
+  if (!confirm(`Remove ${devAccName()}?\n\nIt is unlinked and its data is ${erase ? 'PERMANENTLY ERASED' : 'moved to data\\archive'}.${main ? '\n(The main slot stays and can be linked again later.)' : ''}\n\nOther accounts keep syncing.`)) return;
+  devResult('note', 'Removing…');
+  try {
+    await api('/api/account/remove', { json: { account: devAcc(), old_data: erase ? 'erase' : 'archive' } });
+    devResult('ok', 'Account removed.'); dash = null;
+    await loadStatus(); $('#devAcc').value = 'main'; loadDevice();
+  } catch (e) { devResult('err', e.message); }
+};
+document.querySelector('[data-tab=settings]').addEventListener('click', loadDevice);
+
+loadStatus().then(loadSettings); loadLog();
+{ const t = document.querySelector(`nav button[data-tab="${location.hash.slice(1)}"]`); if (t) t.click(); }  // deep link, e.g. #results
+setInterval(loadStatus, 3000);
+</script>
+</body>
+</html>
